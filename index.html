@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Floor Game - Competition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #020617; margin: 0; overflow: hidden; color: white; }
+        .grid-cell { transition: all 0.2s ease-in-out; }
+        .grid-cell:hover { filter: brightness(1.2); transform: scale(0.98); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useLayoutEffect, useMemo, useRef } = React;
+
+        // Simplified AutoScaledText for better browser performance
+        const AutoScaledText = ({ text, containerWidth, containerHeight }) => {
+            const [fontSize, setFontSize] = useState(10);
+            useLayoutEffect(() => {
+                if (!text || containerWidth <= 0) return;
+                const size = Math.min(containerWidth / (text.length * 0.6), containerHeight * 0.8, 40);
+                setFontSize(size);
+            }, [text, containerWidth, containerHeight]);
+
+            return (
+                <div className="flex items-center justify-center text-center font-black uppercase leading-none tracking-tighter w-full h-full"
+                     style={{ fontSize: `${fontSize}px`, textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
+                    {text}
+                </div>
+            );
+        };
+
+        const GRID_COLS = 5;
+        const GRID_ROWS = 4;
+
+        function App() {
+            const [gameState, setGameState] = useState('setup');
+            const [cells, setCells] = useState([]);
+            const [attacker, setAttacker] = useState(null);
+            const [defender, setDefender] = useState(null);
+            const [timer, setTimer] = useState({ attacker: 30, defender: 30 });
+            const [activeDuelist, setActiveDuelist] = useState(null);
+            const [gridSize, setGridSize] = useState({ width: 0, height: 0 });
+            const gridRef = useRef(null);
+
+            // Initialize the game floor
+            const initFloor = () => {
+                const categories = ["LOGOS", "FRUITS", "CARS", "MOVIES", "HEROES", "LANDMARKS", "NATIONS", "TOONS", "ANIMALS", "HISTORY", "SCIENCE", "SPORTS", "TOOLS", "FASHION", "GAMING", "DESSERTS", "SPACE", "MUSIC", "BOOKS", "FLAGS"];
+                const newCells = categories.map((cat, i) => ({
+                    id: i,
+                    category: cat,
+                    owner: `PLAYER ${i + 1}`,
+                    color: `hsl(${(i * 360) / 20}, 65%, 40%)`,
+                }));
+                setCells(newCells);
+                setGameState('floor');
+            };
+
+            // Calculate grid size for text scaling
+            useLayoutEffect(() => {
+                if (gameState === 'floor' && gridRef.current) {
+                    const updateSize = () => setGridSize({
+                        width: gridRef.current.clientWidth,
+                        height: gridRef.current.clientHeight
+                    });
+                    updateSize();
+                    window.addEventListener('resize', updateSize);
+                    return () => window.removeEventListener('resize', updateSize);
+                }
+            }, [gameState]);
+
+            const startDuel = (cell) => {
+                if (!attacker) {
+                    setAttacker(cell);
+                } else if (attacker.owner !== cell.owner) {
+                    setDefender(cell);
+                    setTimer({ attacker: 30, defender: 30 });
+                    setActiveDuelist('attacker');
+                    setGameState('duel');
+                }
+            };
+
+            if (gameState === 'setup') {
+                return (
+                    <div className="h-screen flex flex-col items-center justify-center bg-slate-950">
+                        <div className="text-center mb-10">
+                            <p className="text-blue-400 font-bold tracking-widest text-sm mb-2">PRE-COMPETITION MODE</p>
+                            <h1 className="text-8xl font-black italic text-white tracking-tighter">THE FLOOR</h1>
+                        </div>
+                        <button onClick={initFloor} className="bg-blue-600 hover:bg-blue-500 text-white px-12 py-5 rounded-2xl font-black text-2xl shadow-lg transition-transform active:scale-95">
+                            INITIALIZE BOARD
+                        </button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="h-screen flex flex-col">
+                    <header className="h-16 bg-slate-900 border-b border-white/10 flex justify-between items-center px-8 z-20">
+                        <div className="font-black italic text-2xl text-blue-500 tracking-tighter">THE FLOOR</div>
+                        {gameState === 'duel' && (
+                            <div className="flex gap-10 font-black text-3xl">
+                                <div className={activeDuelist === 'attacker' ? 'text-red-500 scale-110' : 'opacity-20'}>{timer.attacker}s</div>
+                                <div className="text-slate-600">VS</div>
+                                <div className={activeDuelist === 'defender' ? 'text-blue-500 scale-110' : 'opacity-20'}>{timer.defender}s</div>
+                            </div>
+                        )}
+                        <button onClick={() => setGameState('setup')} className="text-xs text-slate-500 hover:text-white">RESET BOARD</button>
+                    </header>
+
+                    <main className="flex-1 relative bg-black" ref={gridRef}>
+                        <div className="w-full h-full grid grid-cols-5 grid-rows-4 absolute inset-0">
+                            {cells.map((cell, idx) => (
+                                <div key={idx} onClick={() => startDuel(cell)}
+                                     className={`grid-cell border border-black/20 relative flex flex-col items-center justify-center cursor-pointer ${attacker?.owner === cell.owner ? 'ring-4 ring-white z-10 scale-105 shadow-2xl' : ''}`}
+                                     style={{ backgroundColor: cell.color }}>
+                                    <div className="absolute top-2 bg-black/40 px-2 py-0.5 rounded text-[10px] font-bold uppercase">{cell.owner}</div>
+                                    <div className="w-full h-1/2 p-2">
+                                        <AutoScaledText 
+                                            text={cell.category} 
+                                            containerWidth={gridSize.width / 5} 
+                                            containerHeight={gridSize.height / 4} 
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {gameState === 'duel' && (
+                            <div className="absolute inset-0 bg-slate-950 z-50 flex flex-col items-center justify-between p-10 animate-in fade-in duration-300">
+                                <div className="text-center">
+                                    <p className="text-blue-400 font-bold text-sm tracking-widest uppercase">Category</p>
+                                    <h2 className="text-5xl font-black italic uppercase tracking-tighter">{defender?.category}</h2>
+                                </div>
+                                
+                                <div className="w-full max-w-4xl flex-1 my-6 bg-black rounded-3xl border-4 border-white/5 flex flex-col items-center justify-center text-slate-700">
+                                    <p className="text-xl font-bold italic uppercase opacity-20">Waiting for Image Upload...</p>
+                                    <p className="text-xs uppercase tracking-widest mt-2 opacity-20">Edit names & images in pre-production</p>
+                                </div>
+
+                                <div className="flex gap-4 w-full max-w-2xl">
+                                    <button onClick={() => setActiveDuelist(activeDuelist === 'attacker' ? 'defender' : 'attacker')} className="flex-1 bg-slate-800 py-4 rounded-2xl font-bold uppercase text-sm border border-white/10 hover:bg-slate-700">Pass / Switch</button>
+                                    <button onClick={() => setGameState('floor')} className="flex-[2] bg-green-600 py-4 rounded-2xl font-black text-2xl italic tracking-tighter hover:bg-green-500 shadow-xl">NEXT / CORRECT</button>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
